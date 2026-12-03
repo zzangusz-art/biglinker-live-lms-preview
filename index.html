@@ -189,6 +189,9 @@ input[disabled] { background: var(--fill); color: var(--ink-3); }
 .check { display: flex; align-items: flex-start; gap: 9px; min-height: 28px; cursor: pointer; }
 .check input { width: 17px; height: 17px; margin: 4px 0 0; flex: none; accent-color: var(--head); }
 .check small { color: var(--ink-3); margin-left: 6px; }
+/* 언어 고르기: 열네 개를 서너 줄에 놓는다 */
+.checks.checks-langs { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); max-height: none; overflow: visible; }
+.field-l small { margin-left: 6px; font-weight: 400; color: var(--ink-3); }
 .checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; max-height: 320px; overflow-y: auto; }
 .swatches { display: flex; gap: 10px; }
 .swatches label { position: relative; cursor: pointer; }
@@ -368,6 +371,24 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tbl .clip { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tbl a { font-weight: 700; } .tbl a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .tbl tr.is-off td { color: var(--ink-3); }
+/* 매칭 대장: 학생 칸은 세로로 합치고, 상태는 글자로 적는다 */
+.mt-tbl td.vt { vertical-align: top; }
+.mt-tbl .acts { text-align: right; white-space: nowrap; padding-right: 0; }
+.mt-tbl .acts .btn + .btn { margin-left: 6px; }
+.mt-tbl .ck { width: 34px; }
+.mt-tbl .ck input { width: 17px; height: 17px; accent-color: var(--head); }
+.tbl a.lite { font-weight: 500; }
+.mt-sub { display: block; font-size: 12.5px; color: var(--ink-3); }
+.mt-sm { display: none; }
+.mt-none { color: var(--red); font-weight: 700; }
+.mt-warn { margin-left: 8px; font-size: 12.5px; font-weight: 500; color: var(--amber); white-space: nowrap; }
+.row-s .mt-warn { margin-left: 0; }
+.sec-h h2 small { margin-left: 10px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+.mt-hr { display: inline-flex; align-items: center; gap: 14px; flex: none; }
+.mt-bulk-f { margin-top: 16px; }
+.mt-bulk-l { font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.mt-facts { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.seg button.is-warn small { color: var(--red); }
 .sel-sm.att-late { color: var(--amber); } .sel-sm.att-absent { color: var(--red); } .sel-sm.att-excused, .sel-sm.att-none { color: var(--ink-3); }
 /* 출석부 (수강생 × 회차) */
 /* 출석부는 내용 너비만큼만 차지한다. 회차가 적을 때 합계 칸이 멀리 벌어지지 않게. */
@@ -686,6 +707,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea { font-size: 16px; min-height: 46px; }
   .btn { min-height: 44px; } .btn-sm { min-height: 36px; } .sel-sm { min-height: 38px; font-size: 14px; }
   .grid2, .checks { grid-template-columns: minmax(0, 1fr); }
+  .mt-sm { display: block; font-size: 12.5px; color: var(--ink-3); } .mt-warn { display: block; margin-left: 0; }
   .next { grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 22px 20px; }
   .next-when { flex-direction: row; align-items: baseline; gap: 12px; }
   .next-when b { font-size: 52px; }
@@ -803,9 +825,10 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       cols: {
         course_id: I, session_id: I, title: T, description: T, kind: T, file_key: T,
         file_name: T, mime: T, size: I, url: T, audience: T, uploaded_by: I,
-        downloads: I, created_at: T
+        downloads: I, created_at: T,
+        student_id: I          // 학생별 자료실: 이 학생의 자료실에 속한 자료 (과정 자료·공용 자료는 비어 있다)
       },
-      index: ['course_id', 'session_id']
+      index: ['course_id', 'session_id', 'student_id']
     },
     material_views: {
       cols: { material_id: I, user_id: I, count: I, first_at: T, last_at: T },
@@ -1122,6 +1145,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     early_join_minutes: 15,
     consultant_can_create_course: 1,
     consultant_can_enroll: 0,
+    student_can_upload: 1,
     jitsi_domain: '',
     translate_enabled: 1,
     translate_model: '',
@@ -1179,6 +1203,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
         early_join_minutes: s.early_join_minutes,
         consultant_can_create_course: s.consultant_can_create_course,
         consultant_can_enroll: s.consultant_can_enroll,
+        student_can_upload: s.student_can_upload,
         jitsi_domain: s.jitsi_domain || env.jitsiDomain || '',
         file_max_mb: env.fileMaxMb || 100,
         test_media: !!env.testMedia,
@@ -1208,7 +1233,12 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     const canManage = (u, c) => !!c && (u.role === 'admin' || (u.role === 'consultant' && c.consultant_id === u.id));
     function studentIdsOf(u) {
       if (u.role === 'admin') return U.find({ role: 'student' }).map((s) => s.id);
-      if (u.role === 'consultant') return uniq(E.find({ course_id: myCourseIds(u), status: 'active' }).map((e) => e.student_id));
+      // 담당 학생 = 지금 진행 중인 과정의 수강생. 종료된 과정(해제된 매칭 포함)의 학생은 그 과정의 기록에만 남고,
+      // 학생 카드(연락처·내부 메모)와 공유 메모는 더 이상 보이지 않는다.
+      if (u.role === 'consultant') {
+        const open = C.find({ consultant_id: u.id, status: 'open' }).map((c) => c.id);
+        return open.length ? uniq(E.find({ course_id: open, status: 'active' }).map((e) => e.student_id)) : [];
+      }
       return [u.id];
     }
     function canSeeUser(u, t) {
@@ -1220,7 +1250,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     // ---------- 응답 모양 ----------
     const pub = (u) => u && {
       id: u.id, name: u.name, role: u.role, email: u.email, phone: u.phone || '', status: u.status,
-      profile: u.profile || {}, must_change_pw: u.must_change_pw ? 1 : 0,
+      profile: u.profile || {}, langs: langsOf(u), must_change_pw: u.must_change_pw ? 1 : 0,
       last_login_at: u.last_login_at || null, created_at: u.created_at
     };
     const mini = (u) => (u ? { id: u.id, name: u.name, role: u.role } : null);
@@ -1284,22 +1314,33 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       if (m) return 'https://drive.google.com/file/d/' + m[1] + '/preview';
       return '';
     }
-    function materialVisible(m, u) {
+    // 학생별 자료실에 들어갈 수 있는 사람: 관리자, 그 학생 본인, 지금 그 학생을 맡고 있는 강사(진행 중인 과정을 함께하는 강사).
+    // mine 은 강사의 담당 학생 번호 목록을 미리 구해 넘길 때 쓴다(목록을 그릴 때 자료마다 다시 구하지 않게).
+    const roomOpen = (u, sid, mine) => u.role === 'admin' || (u.role === 'student' ? u.id === sid : (mine || studentIdsOf(u)).indexOf(sid) >= 0);
+    function materialVisible(m, u, mine) {
       if (!m) return false;
       if (u.role === 'admin') return true;
       if (m.audience === 'staff' && !isStaff(u)) return false;
+      if (m.student_id) return roomOpen(u, m.student_id, mine);
       if (!m.course_id) return true;
       return canSee(u, course(m.course_id));
     }
     function canEditMaterial(m, u) {
       if (u.role === 'admin') return true;
+      if (m.student_id) {
+        // 학생은 자기가 올린 것만, 담당 강사는 자기가 올린 것과 학생이 올린 것을 고치거나 지울 수 있다
+        if (u.role === 'student') return m.student_id === u.id && m.uploaded_by === u.id;
+        return roomOpen(u, m.student_id) && (m.uploaded_by === u.id || m.uploaded_by === m.student_id);
+      }
       if (u.role !== 'consultant') return false;
       return m.uploaded_by === u.id || (!!m.course_id && canManage(u, course(m.course_id)));
     }
     function materialView(m, u) {
       const c = m.course_id ? course(m.course_id) : null, s = m.session_id ? sess(m.session_id) : null;
+      const st = m.student_id ? userOf(m.student_id) : null;
       const v = {
         id: m.id, course_id: m.course_id || null, session_id: m.session_id || null, title: m.title,
+        student: st ? { id: st.id, name: st.name } : null, by_student: !!m.student_id && m.uploaded_by === m.student_id,
         description: m.description || '', kind: m.kind, file_name: m.file_name || '', mime: m.mime || '',
         size: m.size || 0, url: m.kind === 'link' ? m.url : '', audience: m.audience || 'all',
         downloads: m.downloads || 0, created_at: m.created_at,
@@ -1396,7 +1437,8 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       if (filter.session_id) rows = M.find({ session_id: filter.session_id });
       else if (filter.course_id) rows = M.find({ course_id: filter.course_id });
       else rows = M.all();
-      return rows.filter((m) => materialVisible(m, u)).sort((a, b) => cmp(b.created_at, a.created_at));
+      const mine = u.role === 'consultant' ? studentIdsOf(u) : null;
+      return rows.filter((m) => materialVisible(m, u, mine)).sort((a, b) => cmp(b.created_at, a.created_at));
     }
     function attSummary(studentId, courseIds) {
       const out = { present: 0, late: 0, absent: 0, excused: 0, total: 0, rate: null, seconds: 0 };
@@ -1431,9 +1473,9 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
         tot++; if (r.status === 'present' || r.status === 'late') p++;
       }));
       return {
-        id: t.id, name: t.name, email: t.email, phone: t.phone || '', status: t.status, profile: t.profile || {},
+        id: t.id, name: t.name, email: t.email, phone: t.phone || '', status: t.status, profile: t.profile || {}, langs: langsOf(t),
         courses: courses.filter((c) => c.status === 'open').length,
-        students: uniq(E.find({ course_id: cids, status: 'active' }).map((e) => e.student_id)).length,
+        students: studentIdsOf(t).length,          // 담당 학생 = 진행 중인 과정의 수강생
         month_sessions: ended.length,
         month_minutes: ended.reduce((n, s) => n + actualMinutes(s), 0),
         scheduled: inMonth.filter((s) => s.status === 'scheduled' || s.status === 'live').length,
@@ -1460,9 +1502,25 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       const out = {};
       const keys = role === 'student' ? ['school', 'grade', 'goal', 'guardian_phone'] : role === 'consultant' ? ['specialty', 'bio'] : [];
       keys.forEach((k) => { if (p[k] != null) out[k] = str(p[k], k === 'bio' || k === 'goal' ? 500 : 80); });
-      // 사용 언어: 강의실에서 말하는 언어와 자막 언어의 기본값이 된다
+      // 사용 언어: lang 은 주 언어(강의실에서 말하는 언어와 자막 언어의 기본값), langs 는 할 수 있는 언어 전체(여러 개)
       if (p.lang != null && okLang(String(p.lang))) out.lang = String(p.lang);
+      if (p.langs != null) {
+        const list = uniq((Array.isArray(p.langs) ? p.langs : String(p.langs).split(',')).map((c) => String(c).trim()).filter(okLang)).slice(0, 20);
+        if (list.length) {
+          if (out.lang && list.indexOf(out.lang) < 0) list.unshift(out.lang);
+          out.langs = list;
+          if (!out.lang) out.lang = list[0];
+        }
+      }
       return out;
+    }
+    // 할 수 있는 언어 목록. 주 언어가 맨 앞에 온다. 예전 계정(langs 없음)은 주 언어 하나로 본다.
+    function langsOf(t) {
+      const p = (t && t.profile) || {};
+      const list = Array.isArray(p.langs) ? uniq(p.langs.filter((c) => typeof c === 'string' && okLang(c))) : [];
+      const main = p.lang && okLang(p.lang) ? p.lang : '';
+      if (main && list.indexOf(main) !== 0) { const i = list.indexOf(main); if (i > 0) list.splice(i, 1); list.unshift(main); }
+      return list.length ? list : ['ko'];
     }
     const needCourse = (x) => { const c = course(int(x.params.id)); if (!c) bad('과정을 찾을 수 없습니다.', 404); return c; };
     const needSession = (x) => { const s = S.get(int(x.params.id)); if (!s) bad('수업을 찾을 수 없습니다.', 404); return s; };
@@ -1604,6 +1662,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
           students: U.find({ role: 'student', status: 'active' }).length,
           consultants: U.find({ role: 'consultant', status: 'active' }).length,
           courses: C.find({ status: 'open' }).length,
+          unmatched: unmatchedCount(),
           live_now: all.filter((s) => s.status === 'live').length,
           month_sessions: monthEnded.length,
           month_minutes: monthEnded.reduce((n, s) => n + actualMinutes(s), 0),
@@ -1676,6 +1735,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
         if (u.role === 'consultant') { const mine = myCourseIds(u); cids = cids.filter((id) => mine.indexOf(id) >= 0); }
         out.courses = cids.map((cid) => { const c = course(cid); return c ? Object.assign(courseView(c, u), { attendance: attSummary(t.id, [cid]) }) : null; }).filter(Boolean);
         out.attendance = attSummary(t.id, cids);
+        out.room_count = roomRows(t.id).filter((m) => materialVisible(m, u)).length;
         const rows = A.find({ user_id: t.id });
         out.history = S.find({ course_id: cids }).filter((s) => s.status === 'ended' || s.status === 'live')
           .sort((a, b) => ms(b.starts_at) - ms(a.starts_at)).slice(0, 30)
@@ -1860,6 +1920,136 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       log(u, 'course.unenroll', 'course:' + c.id, c.title);
     });
 
+    // ================= 매칭 (강사 ↔ 학생) =================
+    // 매칭을 따로 적는 표는 두지 않는다. "진행 중인 과정에 배정된 학생"이 곧 매칭이고, 1:1 매칭은 1:1 과정 하나를 만든다.
+    // 그래서 매칭하자마자 일정·자료·녹화·출석이 그 과정으로 이어지고, 강사와 학생의 화면에도 바로 나타난다.
+    function matchLinks() {
+      const open = C.find({ status: 'open' }), by = {};
+      open.forEach((c) => { by[c.id] = c; });
+      return open.length ? E.find({ course_id: open.map((c) => c.id), status: 'active' }).map((e) => ({ e, c: by[e.course_id] })) : [];
+    }
+    function unmatchedCount() {
+      const linked = {};
+      matchLinks().forEach((l) => { linked[l.e.student_id] = 1; });
+      return U.find({ role: 'student', status: 'active' }).filter((s) => !linked[s.id]).length;
+    }
+    const needConsultant = (id) => {
+      const t = U.get(int(id));
+      if (!t || t.role !== 'consultant' || t.status !== 'active') bad('강사를 선택해 주세요.');
+      return t;
+    };
+    // 이 강사와 이 학생의 진행 중인 1:1 과정 (있으면 다시 만들지 않는다)
+    const pairCourse = (t, sid) => C.find({ consultant_id: t.id, status: 'open' })
+      .filter((c) => c.kind === 'one' && !!E.one({ course_id: c.id, student_id: sid, status: 'active' }))[0] || null;
+    function makeMatch(u, t, s, base) {
+      base = base || {};
+      const c = C.insert({
+        title: str(base.title, 80) || s.name + ' · ' + t.name + ' 1:1', description: str(base.description, 2000), kind: 'one', consultant_id: t.id,
+        color: COLORS.indexOf(base.color) >= 0 ? base.color : COLORS[C.find({ consultant_id: t.id }).length % COLORS.length],
+        status: 'open', default_provider: PROVIDERS.indexOf(base.default_provider) >= 0 ? base.default_provider : settings().default_provider,
+        room_mode: base.room_mode === 'lecture' ? 'lecture' : 'mesh', created_at: iso()
+      });
+      enroll(c, [s.id]);
+      log(u, 'match.create', 'course:' + c.id, s.name + ' ↔ ' + t.name);
+      return c;
+    }
+    // 1:1 과정을 닫는다. 아직 시작하지 않은 예정 수업은 취소로 바꾸고, 지난 기록은 그대로 둔다.
+    function closeMatch(c) {
+      const list = S.find({ course_id: c.id });
+      if (list.some((s) => s.status === 'live')) bad('지금 수업이 진행 중입니다. 수업을 마친 뒤에 다시 시도해 주세요.', 409);
+      const nowMs = clock().getTime();
+      let canceled = 0;
+      list.forEach((s) => { if (s.status === 'scheduled' && ms(s.starts_at) > nowMs) { S.update(s.id, { status: 'canceled' }); canceled++; } });
+      C.update(c.id, { status: 'closed' });
+      memo.c.delete(c.id);
+      return canceled;
+    }
+    route('GET', '/matches', ['admin'], (x) => {
+      const u = x.user, links = matchLinks(), seen = {}, nowMs = clock().getTime();
+      const view = (c) => seen[c.id] || (seen[c.id] = Object.assign(courseView(c, u), {
+        upcoming: S.find({ course_id: c.id, status: 'scheduled' }).filter((s) => ms(s.starts_at) > nowMs).length
+      }));
+      const linkView = (l) => {
+        const v = view(l.c), t = userOf(l.c.consultant_id);
+        return {
+          course_id: l.c.id, title: l.c.title, kind: l.c.kind, color: v.color, since: l.e.created_at, student_count: v.student_count,
+          consultant: t ? { id: t.id, name: t.name, active: t.status === 'active', langs: langsOf(t) } : null,
+          session_count: v.session_count, ended_count: v.ended_count, upcoming: v.upcoming, next_session: v.next_session
+        };
+      };
+      const oneFirst = (a, b) => cmp(a.kind === 'one' ? 0 : 1, b.kind === 'one' ? 0 : 1) || cmp(a.since, b.since);
+      const students = U.find({ role: 'student', status: 'active' }).sort((a, b) => cmp(a.name, b.name)).map((s) => {
+        const p = s.profile || {};
+        return {
+          id: s.id, name: s.name, school: p.school || '', grade: p.grade || '', goal: p.goal || '', langs: langsOf(s), created_at: s.created_at,
+          matches: links.filter((l) => l.e.student_id === s.id).map(linkView).sort(oneFirst)
+        };
+      });
+      const consultants = U.find({ role: 'consultant', status: 'active' }).sort((a, b) => cmp(a.name, b.name)).map((t) => {
+        const p = t.profile || {}, mine = links.filter((l) => l.c.consultant_id === t.id), by = {};
+        mine.forEach((l) => {
+          const s = userOf(l.e.student_id);
+          if (!s || s.status !== 'active') return;
+          const row = by[s.id] || (by[s.id] = { id: s.id, name: s.name, langs: langsOf(s), one: null, group: 0 });
+          if (l.c.kind === 'one') row.one = row.one || l.c.id; else row.group++;
+        });
+        const list = Object.keys(by).map((k) => by[k]).sort((a, b) => cmp(a.name, b.name));
+        return { id: t.id, name: t.name, specialty: p.specialty || '', langs: langsOf(t), students: list, one_count: list.filter((r) => r.one).length };
+      });
+      const un = students.filter((s) => !s.matches.length).length;
+      return {
+        students, consultants,
+        summary: { students: students.length, matched: students.length - un, unmatched: un, consultants: consultants.length, idle: consultants.filter((c) => !c.students.length).length }
+      };
+    });
+    route('POST', '/matches', ['admin'], (x) => {
+      const b = x.body, t = needConsultant(b.consultant_id);
+      const ids = uniq((Array.isArray(b.student_ids) ? b.student_ids : [b.student_id]).map((v) => int(v)).filter(Boolean));
+      if (!ids.length) bad('학생을 선택해 주세요.');
+      if (ids.length > 50) bad('한 번에 50명까지 매칭할 수 있습니다.');
+      const list = ids.map((id) => U.get(id));
+      if (list.some((s) => !s || s.role !== 'student' || s.status !== 'active')) bad('사용 중인 학생 계정만 매칭할 수 있습니다.');
+      const made = [], skipped = [];
+      list.forEach((s) => {
+        if (pairCourse(t, s.id)) { skipped.push({ id: s.id, name: s.name }); return; }
+        const c = makeMatch(x.user, t, s, ids.length === 1 ? { title: b.title } : null);
+        made.push({ course_id: c.id, title: c.title, student: { id: s.id, name: s.name } });
+      });
+      if (!made.length) bad(skipped.length === 1 ? skipped[0].name + ' 학생은 이미 ' + t.name + ' 강사와 1:1로 매칭되어 있습니다.' : '선택한 학생이 모두 이미 이 강사와 1:1로 매칭되어 있습니다.', 409);
+      return { made, skipped, consultant: mini(t) };
+    });
+    // 매칭 해제. 1:1 과정은 과정을 종료하고, 여러 명이 듣는 과정은 그 학생의 수강만 해제한다.
+    route('POST', '/matches/:id/end', ['admin'], (x) => {
+      const c = needCourse(x);
+      if (c.status !== 'open') bad('이미 종료된 과정입니다.');
+      const active = E.find({ course_id: c.id, status: 'active' });
+      if (c.kind === 'one' && active.length <= 1) {
+        const canceled = closeMatch(c);
+        log(x.user, 'match.end', 'course:' + c.id, c.title);
+        return { closed: true, canceled };
+      }
+      const e = active.filter((r) => r.student_id === int(x.body.student_id))[0];
+      if (!e) bad('이 과정에 배정된 학생이 아닙니다.', 404);
+      E.update(e.id, { status: 'dropped' });
+      log(x.user, 'match.end', 'course:' + c.id, ((userOf(e.student_id) || {}).name || '') + ' · ' + c.title);
+      return { closed: false, canceled: 0 };
+    });
+    // 강사 변경. 지난 수업 시간과 기록이 이전 강사 몫으로 남도록, 과정의 담당자를 바꾸지 않고 이전 과정을 닫은 뒤 새 1:1 과정을 만든다.
+    route('POST', '/matches/:id/change', ['admin'], (x) => {
+      const c = needCourse(x), t = needConsultant(x.body.consultant_id);
+      if (c.status !== 'open' || c.kind !== 'one') bad('진행 중인 1:1 매칭만 여기서 강사를 바꿀 수 있습니다. 그룹 과정은 과정 수정에서 담당 강사를 바꿉니다.');
+      if (t.id === c.consultant_id) bad('지금 담당 강사와 같습니다. 다른 강사를 선택해 주세요.');
+      const list = E.find({ course_id: c.id, status: 'active' }).map((e) => U.get(e.student_id)).filter((s) => s && s.status === 'active');
+      if (!list.length) bad('이 과정에 배정된 학생이 없습니다.');
+      const canceled = closeMatch(c);
+      const made = list.map((s) => {
+        const n = pairCourse(t, s.id) || makeMatch(x.user, t, s, { color: c.color, default_provider: c.default_provider, room_mode: c.room_mode, description: c.description });
+        return { course_id: n.id, title: n.title, student: { id: s.id, name: s.name } };
+      });
+      log(x.user, 'match.change', 'course:' + c.id, c.title + ' → ' + t.name);
+      return { made, canceled, consultant: mini(t) };
+    });
+
     // ================= 수업 회차 =================
     route('GET', '/sessions', '*', (x) => {
       const u = x.user, q = x.query;
@@ -2039,7 +2229,8 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     // ================= 자료 =================
     route('GET', '/materials', '*', (x) => {
       const u = x.user, q = x.query, text = str(q.q).toLowerCase();
-      let rows = visibleMaterials(u, { course_id: int(q.course_id, 0), session_id: int(q.session_id, 0) });
+      // 학생별 자료실의 자료는 그 자료실(/rooms/:id)에서만 보인다. 자료실 목록에는 과정 자료와 공용 자료만 나온다.
+      let rows = visibleMaterials(u, { course_id: int(q.course_id, 0), session_id: int(q.session_id, 0) }).filter((m) => !m.student_id);
       if (q.scope === 'common') rows = rows.filter((m) => !m.course_id);
       if (q.kind) rows = rows.filter((m) => m.kind === q.kind);
       if (text) rows = rows.filter((m) => (m.title + ' ' + (m.description || '') + ' ' + (m.file_name || '')).toLowerCase().indexOf(text) >= 0);
@@ -2056,12 +2247,22 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       }
       return out;
     }
-    route('POST', '/materials', ['admin', 'consultant'], (x) => {
+    // 학생별 자료실에 올릴 수 있는지 확인하고 그 학생을 돌려준다
+    function roomTarget(u, sid) {
+      const st = U.get(sid);
+      if (!st || st.role !== 'student') bad('학생을 찾을 수 없습니다.', 404);
+      if (!roomOpen(u, st.id)) bad('이 학생의 자료실에 올릴 권한이 없습니다.', 403);
+      if (u.role === 'student' && !settings().student_can_upload) bad('학생이 자료를 올리는 기능이 꺼져 있습니다. 담당 강사에게 전달해 주세요.', 403);
+      return st;
+    }
+    route('POST', '/materials', '*', (x) => {
       const u = x.user, b = x.body, f = x.file;
-      const tgt = materialTarget(b, u);
+      const room = int(b.student_id, 0) ? roomTarget(u, int(b.student_id)) : null;
+      if (!room && !isStaff(u)) bad('자료를 올릴 권한이 없습니다.', 403);
+      const tgt = room ? { course_id: null, session_id: null } : materialTarget(b, u);
       const row = {
-        course_id: tgt.course_id, session_id: tgt.session_id, description: str(b.description, 1000),
-        audience: b.audience === 'staff' ? 'staff' : 'all', uploaded_by: u.id, downloads: 0, created_at: iso()
+        course_id: tgt.course_id, session_id: tgt.session_id, student_id: room ? room.id : null, description: str(b.description, 1000),
+        audience: isStaff(u) && b.audience === 'staff' ? 'staff' : 'all', uploaded_by: u.id, downloads: 0, created_at: iso()
       };
       if (f) {
         if (ALLOWED_EXT.indexOf(extOf(f.name)) < 0) bad('올릴 수 없는 파일 형식입니다. (' + ALLOWED_EXT.join(', ') + ')');
@@ -2073,7 +2274,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
         if (!row.title) bad('자료 이름을 입력해 주세요.');
       }
       const m = M.insert(row);
-      log(u, 'material.create', 'material:' + m.id, m.title);
+      log(u, 'material.create', 'material:' + m.id, m.title + (room ? ' · ' + room.name + ' 자료실' : ''));
       return { material: materialView(m, u) };
     });
     route('GET', '/materials/:id', '*', (x) => {
@@ -2091,19 +2292,19 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       }
       return out;
     });
-    route('PATCH', '/materials/:id', ['admin', 'consultant'], (x) => {
+    route('PATCH', '/materials/:id', '*', (x) => {
       const m = needMaterial(x), u = x.user, b = x.body, patch = {};
       if (!canEditMaterial(m, u)) bad('이 자료를 수정할 권한이 없습니다.', 403);
       if (b.title != null) { patch.title = str(b.title, 120); if (!patch.title) bad('자료 이름을 입력해 주세요.'); }
       if (b.description != null) patch.description = str(b.description, 1000);
-      if (b.audience != null) patch.audience = b.audience === 'staff' ? 'staff' : 'all';
+      if (b.audience != null && isStaff(u)) patch.audience = b.audience === 'staff' ? 'staff' : 'all';
       if (b.url != null && m.kind === 'link') { patch.url = str(b.url, 500); if (!isUrl(patch.url)) bad('링크 주소는 http:// 또는 https:// 로 시작해야 합니다.'); }
-      if (b.course_id !== undefined || b.session_id !== undefined) {
+      if (!m.student_id && (b.course_id !== undefined || b.session_id !== undefined)) {     // 학생별 자료실의 자료는 과정으로 옮기지 않는다
         Object.assign(patch, materialTarget({ course_id: b.course_id !== undefined ? b.course_id : m.course_id, session_id: b.session_id !== undefined ? b.session_id : m.session_id }, u));
       }
       return { material: materialView(M.update(m.id, patch), u) };
     });
-    route('DELETE', '/materials/:id', ['admin', 'consultant'], (x) => {
+    route('DELETE', '/materials/:id', '*', (x) => {
       const m = needMaterial(x);
       if (!canEditMaterial(m, x.user)) bad('이 자료를 삭제할 권한이 없습니다.', 403);
       N.find({ material_id: m.id }).forEach((n) => N.update(n.id, { material_id: null }));
@@ -2122,6 +2323,40 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       return {
         kind: 'file', viewer: viewerOf(m), mime: m.mime || '', name: m.file_name, size: m.size || 0,
         url: files.ticket({ key: m.file_key, name: m.file_name, mime: m.mime || '', download: !!dl })
+      };
+    });
+
+    // ================= 학생별 자료실 =================
+    // 학생마다 자료실이 하나 있다. 과정과 상관없이 그 학생에게만 주는 자료, 학생이 내는 자료를 모은다.
+    // 강사가 바뀌어도 자료실은 학생을 따라간다: 새로 매칭된 강사가 그대로 이어 본다.
+    const roomRows = (sid) => M.find({ student_id: sid });
+    const teachersOf = (sid) => uniq(matchLinks().filter((l) => l.e.student_id === sid).map((l) => l.c.consultant_id)).map((id) => userOf(id)).filter(Boolean).map((t) => ({ id: t.id, name: t.name }));
+    route('GET', '/rooms', ['admin', 'consultant'], (x) => {
+      const u = x.user, q = str(x.query.q).toLowerCase();
+      let list = u.role === 'admin' ? U.find({ role: 'student', status: 'active' }) : U.find({ id: studentIdsOf(u) }).filter((s) => s.status === 'active');
+      if (q) list = list.filter((s) => (s.name + ' ' + ((s.profile || {}).school || '')).toLowerCase().indexOf(q) >= 0);
+      return {
+        rooms: list.sort((a, b) => cmp(a.name, b.name)).map((s) => {
+          const rows = roomRows(s.id), p = s.profile || {};
+          const last = rows.slice().sort((a, b) => cmp(b.created_at, a.created_at))[0];
+          return {
+            id: s.id, name: s.name, school: p.school || '', grade: p.grade || '', count: rows.length,
+            from_student: rows.filter((m) => m.uploaded_by === s.id).length, last_at: last ? last.created_at : null,
+            last_by_student: !!last && last.uploaded_by === s.id
+          };
+        })
+      };
+    });
+    route('GET', '/rooms/:id', '*', (x) => {
+      const u = x.user, st = U.get(x.params.id === 'me' ? u.id : int(x.params.id));
+      if (!st || st.role !== 'student') bad('자료실을 찾을 수 없습니다.', 404);
+      if (!roomOpen(u, st.id)) bad('이 학생의 자료실을 볼 권한이 없습니다.', 403);
+      const p = st.profile || {};
+      return {
+        student: { id: st.id, name: st.name, school: p.school || '', grade: p.grade || '', status: st.status },
+        consultants: teachersOf(st.id),
+        materials: roomRows(st.id).filter((m) => materialVisible(m, u)).sort((a, b) => cmp(b.created_at, a.created_at)).map((m) => materialView(m, u)),
+        can_upload: isStaff(u) || !!settings().student_can_upload
       };
     });
 
@@ -2309,7 +2544,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
         if (n < 0 || n > 120) bad('분 단위 값은 0에서 120 사이로 입력해 주세요.');
         next[k] = n;
       });
-      ['consultant_can_create_course', 'consultant_can_enroll'].forEach((k) => { if (b[k] != null) next[k] = flag(b[k]); });
+      ['consultant_can_create_course', 'consultant_can_enroll', 'student_can_upload'].forEach((k) => { if (b[k] != null) next[k] = flag(b[k]); });
       if (b.jitsi_domain != null) {
         const d = str(b.jitsi_domain, 100).replace(/^https?:\/\//i, '').replace(/\/+$/, '');
         if (d && !/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/i.test(d)) bad('Jitsi 도메인은 meet.example.com 형태로 입력해 주세요.');
@@ -2437,19 +2672,25 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     });
     const admin = user('admin@biglinker.example', '운영 관리자', 'admin', '02-000-0000', {});
     const han = user('han@biglinker.example', '한서윤', 'consultant', '010-0000-1001', { specialty: '국내 대학원 입시 · 연구계획서', bio: '교육학 석사. 연구계획서와 학업계획서 첨삭을 맡습니다.' });
-    const oh = user('oh@biglinker.example', '오태경', 'consultant', '010-0000-1002', { specialty: '해외 대학원 · 편입 전략', bio: '해외 대학원 지원 서류와 편입 지원 전략을 지도합니다.' });
+    const oh = user('oh@biglinker.example', '오태경', 'consultant', '010-0000-1002', { specialty: '해외 대학원 · 편입 전략', bio: '해외 대학원 지원 서류와 편입 지원 전략을 지도합니다.', lang: 'ko', langs: ['ko', 'en'] });
     const moon = user('moon@biglinker.example', '문지호', 'consultant', '010-0000-1003', { specialty: '취업 면접 · 자기소개서', bio: '기업 인사 담당 경력. 면접 실전 연습을 진행합니다.' });
+    // 여러 언어로 수업하는 강사. 아직 담당 학생이 없어 매칭 화면에서 바로 이어 볼 수 있다.
+    user('linh@biglinker.example', '응우옌 린', 'consultant', '010-0000-1004', { specialty: '유학생 대학원 진학 · 한국어 서류', bio: '베트남어·한국어·영어로 상담합니다. 유학생의 대학원 지원 서류를 맡습니다.', lang: 'vi', langs: ['vi', 'ko', 'en'] });
     const stu = [
       ['haram@student.example', '강하람', '010-0000-2001', { school: '한빛대학교', grade: '4학년', goal: '교육공학 석사 진학' }],
-      ['eden@student.example', '서이든', '010-0000-2002', { school: '새솔대학교', grade: '졸업', goal: '미국 석사 지원 (2027 가을)' }],
+      ['eden@student.example', '서이든', '010-0000-2002', { school: '새솔대학교', grade: '졸업', goal: '미국 석사 지원 (2027 가을)', lang: 'ko', langs: ['ko', 'en'] }],
       ['chaewon@student.example', '윤채원', '010-0000-2003', { school: '다온대학교', grade: '3학년', goal: '심리학 대학원 진학' }],
-      ['dohyun@student.example', '임도현', '010-0000-2004', { school: '가람대학교', grade: '4학년', goal: '영국 석사 + 국내 취업 병행' }],
+      ['dohyun@student.example', '임도현', '010-0000-2004', { school: '가람대학교', grade: '4학년', goal: '영국 석사 + 국내 취업 병행', lang: 'ko', langs: ['ko', 'en'] }],
       ['seojin@student.example', '백서진', '010-0000-2005', { school: '누리전문대학', grade: '2학년', goal: '경영학과 편입' }],
       ['yuna@student.example', '차유나', '010-0000-2006', { school: '한빛대학교', grade: '4학년', goal: '교육 기업 취업' }],
       ['gunwoo@student.example', '남건우', '010-0000-2007', { school: '새솔대학교', grade: '졸업', goal: '공기업 취업' }],
-      ['daon@student.example', '표다온', '010-0000-2008', { school: '누리전문대학', grade: '2학년', goal: '간호학과 편입' }]
+      ['daon@student.example', '표다온', '010-0000-2008', { school: '누리전문대학', grade: '2학년', goal: '간호학과 편입' }],
+      // 아래 두 명은 막 등록해서 아직 강사가 없다 (미매칭)
+      ['minh@student.example', '쩐 민', '010-0000-2009', { school: '가람대학교 한국어학당', grade: '연수 과정', goal: '한국 대학원 경영학 석사 진학', lang: 'vi', langs: ['vi', 'en'] }],
+      ['jiwoo@student.example', '홍지우', '010-0000-2010', { school: '다온대학교', grade: '3학년', goal: '교육대학원 진학' }]
     ].map((s) => user(s[0], s[1], 'student', s[2], s[3]));
-    const [haram, eden, chaewon, dohyun, seojin, yuna, gunwoo, daon] = stu;
+    const [haram, eden, chaewon, dohyun, seojin, yuna, gunwoo, daon, minh, jiwoo] = stu;
+    [minh, jiwoo].forEach((s, i) => T('users').update(s.id, { created_at: iso(now.getTime() - (i + 1) * DAY) }));
     T('users').update(haram.id, { staff_memo: '연구 주제를 "대학 신입생 대상 AI 튜터 활용"으로 좁히는 중. 통계 과목 수강 이력 확인 필요.' });
 
     const course = (title, description, kind, consultant, color, provider, mode, students) => {
@@ -2556,6 +2797,16 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     material(Object.assign({ title: '컨설턴트 운영 가이드', description: '수업 기록 작성 기준과 출석 수정 방법입니다. 컨설턴트와 관리자만 볼 수 있습니다.', audience: 'staff', uploaded_by: admin.id, created_at: iso(now.getTime() - 30 * DAY) },
       file('컨설턴트-운영-가이드.txt', 'text/plain', utf8('컨설턴트 운영 가이드\n\n수업 기록\n- 수업이 끝난 날 안에 작성합니다.\n- 학생에게 보이는 "수업 기록"과 내부용 "내부 메모"를 구분해 씁니다.\n\n출석\n- 자동 기록이 실제와 다르면 수업 상세에서 직접 고칩니다. 고친 내역은 활동 기록에 남습니다.\n\n자료\n- 100MB를 넘는 영상은 Vimeo나 Google Drive에 올리고 링크로 등록합니다.\n'))));
 
+    // --- 학생별 자료실: 과정과 상관없이 그 학생에게만 주는 자료와, 학생이 낸 과제·서류 ---
+    material(Object.assign({ student_id: haram.id, title: '연구계획서 초안 (2차 제출)', description: '서론을 한 쪽으로 줄인 판입니다. 연구 질문 문장을 봐 주세요.', uploaded_by: haram.id, created_at: iso(now.getTime() - 2 * DAY) },
+      file('연구계획서-초안-2차.txt', 'text/plain', utf8('연구계획서 초안 (2차)\n\n1. 서론\n대학 신입생은 첫 학기에 학습 방법을 스스로 정해야 한다. 이 연구는 AI 튜터를 쓰는 분반과 쓰지 않는 분반의 학업 적응을 비교한다.\n\n2. 연구 질문\nAI 튜터를 한 학기 동안 쓴 신입생은 그렇지 않은 신입생보다 자기조절학습 점수가 높은가?\n'))));
+    material(Object.assign({ student_id: haram.id, title: '초안 첨삭본 (1차)', description: '고칠 곳과 잘 쓴 곳을 표시했습니다.', uploaded_by: han.id, created_at: iso(now.getTime() - 5 * DAY) },
+      file('초안-첨삭본-1차.txt', 'text/plain', utf8('초안 첨삭본 (1차)\n\n[고칠 곳] 서론이 두 쪽을 넘습니다. 배경 설명 두 문단은 선행연구 절로 옮기세요.\n[고칠 곳] 연구 질문이 세 군데에 흩어져 있습니다. 서론 마지막 문장 하나로 모으세요.\n[잘 쓴 곳] 연구 대상을 첫 학기 신입생으로 좁힌 점.\n'))));
+    material({ student_id: haram.id, kind: 'link', title: '지원 대학원 모집 요강', description: '서류 마감일과 제출 양식을 확인하세요.', url: 'https://example.com/admission-guide', uploaded_by: han.id, created_at: iso(now.getTime() - 8 * DAY) });
+    material(Object.assign({ student_id: haram.id, title: '지도 메모 · 지도교수 후보', description: '상담 때 나온 지도교수 후보와 연락 순서. 학생에게는 보이지 않습니다.', audience: 'staff', uploaded_by: han.id, created_at: iso(now.getTime() - 6 * DAY) },
+      file('지도-메모.txt', 'text/plain', utf8('지도 메모\n\n후보 1. 학습과학 전공 (AI 튜터 연구 경험)\n후보 2. 교육평가 전공 (통계 자문)\n\n다음 상담에서 연락 순서를 정한다.\n'))));
+    material(Object.assign({ student_id: chaewon.id, title: '학업계획서 문단별 첨삭', description: '2회차 수업 전에 읽어 오세요.', uploaded_by: han.id, created_at: iso(now.getTime() - 1 * DAY) },
+      file('학업계획서-문단별-첨삭.txt', 'text/plain', utf8('학업계획서 문단별 첨삭\n\n1문단: 수업 경험이 구체적이라 좋습니다.\n3문단: 진학 후 계획이 비어 있습니다. 첫 학기에 들을 과목 두 개를 적어 보세요.\n'))));
     T('material_views').insert({ material_id: m1.id, user_id: haram.id, count: 4, first_at: iso(now.getTime() - 19 * DAY), last_at: iso(now.getTime() - DAY) });
     [[haram, 3, 2], [eden, 2, 6], [chaewon, 1, 9], [dohyun, 2, 4]].forEach((r) => T('material_views').insert({ material_id: m2.id, user_id: r[0].id, count: r[1], first_at: iso(now.getTime() - 15 * DAY), last_at: iso(now.getTime() - r[2] * DAY) }));
 
@@ -3103,10 +3354,10 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   const NAV = {
     student: [['/', 'home', '홈'], ['/courses', 'book', '내 수업'], ['/schedule', 'calendar', '일정'], ['/materials', 'folder', '자료실'], ['/notes', 'note', '메모'], ['/notices', 'megaphone', '공지']],
     consultant: [['/', 'home', '홈'], ['/courses', 'book', '수업'], ['/schedule', 'calendar', '일정'], ['/materials', 'folder', '자료실'], ['/students', 'users', '학생'], ['/notes', 'note', '메모'], ['/notices', 'megaphone', '공지']],
-    admin: [['/', 'home', '운영 현황'], ['/courses', 'book', '수업'], ['/schedule', 'calendar', '일정'], ['/materials', 'folder', '자료실'], ['/students', 'users', '학생'], ['/consultants', 'board', '강사'], ['/notices', 'megaphone', '공지'], ['/reports', 'chart', '수업 시간'], ['/settings', 'settings', '설정']]
+    admin: [['/', 'home', '운영 현황'], ['/courses', 'book', '수업'], ['/schedule', 'calendar', '일정'], ['/materials', 'folder', '자료실'], ['/students', 'users', '학생'], ['/consultants', 'board', '강사'], ['/matching', 'users', '매칭'], ['/notices', 'megaphone', '공지'], ['/reports', 'chart', '수업 시간'], ['/settings', 'settings', '설정']]
   };
   const isActive = (href, path) => (href === '/' ? path === '/' : path === href || path.indexOf(href + '/') === 0) ||
-    (href === '/courses' && /^\/(sessions|recordings)\//.test(path)) || (href === '/students' && /^\/users\//.test(path));
+    (href === '/courses' && /^\/(sessions|recordings)\//.test(path)) || (href === '/students' && /^\/users\//.test(path)) || (href === '/materials' && /^\/rooms(\/|$)/.test(path));
   let shellKey = '';
   App.shell = function (bare) {
     const u = App.state.user, cfg = App.state.config || {};
@@ -3211,7 +3462,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     return html`<li class="row">
       <span class="kind">${matCode[m.viewer] || 'FILE'}</span>
       <div class="row-main"><a class="row-t" href="#/materials/${m.id}">${m.title}</a>
-        <span class="row-s">${!o.noCourse ? html`${m.course ? html`${dot(m.course.color)}${m.course.title}` : '공용 자료'}<i class="sep"></i>` : ''}${m.session ? html`${m.session.title}<i class="sep"></i>` : ''}${m.size ? html`${fmt.size(m.size)}<i class="sep"></i>` : ''}${fmt.ago(m.created_at)}</span></div>
+        <span class="row-s">${o.room ? html`${m.uploader ? m.uploader.name : ''}${m.by_student && isStaff() ? ' (학생)' : ''}<i class="sep"></i>` : !o.noCourse ? html`${m.student ? (isStaff() ? m.student.name + ' 자료실' : '내 자료실') : m.course ? html`${dot(m.course.color)}${m.course.title}` : '공용 자료'}<i class="sep"></i>` : ''}${m.session ? html`${m.session.title}<i class="sep"></i>` : ''}${m.size ? html`${fmt.size(m.size)}<i class="sep"></i>` : ''}${fmt.ago(m.created_at)}</span></div>
       <div class="row-end">${m.audience === 'staff' ? chip('내부용', 'warn') : ''}${m.my_notes ? chip('메모 ' + m.my_notes, 'brand') : ''}${m.viewers != null ? html`<span class="meta">열람 ${m.viewers}</span>` : ''}</div>
     </li>`;
   };
@@ -3233,6 +3484,8 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     <p class="legend"><b>○</b>출석<b>△</b>지각<b>×</b>결석<b>공</b>인정결석<b>·</b>기록 없음. 회차 번호를 누르면 그 수업으로 갑니다.</p>`;
   };
   P.kpis = (items) => html`<dl class="kpis">${items.map((k) => html`<div class="kpi${k.warn ? ' is-warn' : ''}"><dt>${k.label}</dt><dd>${k.href ? html`<a href="#${k.href}">${k.value}</a>` : k.value}${k.unit ? html`<small>${k.unit}</small>` : ''}</dd>${k.sub ? html`<p>${k.sub}</p>` : ''}</div>`)}</dl>`;
+  // 할 수 있는 언어를 한국어 이름으로 적는다. 주 언어가 맨 앞에 온다.
+  P.langs = (codes) => (codes && codes.length ? codes : ['ko']).map((c) => (window.LMS.langs.byCode[c] || {}).ko || c).join(' · ');
   P.sec = (title, body, action) => html`<section class="sec"><header class="sec-h"><h2>${title}</h2>${action || ''}</header>${body}</section>`;
   P.next = (s) => {
     if (!s) return html`<section class="next is-empty"><p>예정된 수업이 없습니다.</p></section>`;
@@ -3263,6 +3516,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   const LOG = {
     login: '로그인', 'password.change': '비밀번호 변경', 'user.create': '계정 생성', 'user.update': '계정 수정', 'user.reset_password': '비밀번호 초기화',
     'course.create': '과정 개설', 'course.update': '과정 수정', 'course.delete': '과정 삭제', 'course.enroll': '수강생 배정', 'course.unenroll': '수강 해제',
+    'match.create': '매칭', 'match.end': '매칭 해제', 'match.change': '강사 변경',
     'session.create': '회차 등록', 'session.update': '회차 변경', 'session.delete': '회차 삭제', 'session.start': '수업 시작', 'session.end': '수업 종료',
     'attendance.set': '출석 수정', 'material.create': '자료 등록', 'material.delete': '자료 삭제', 'notice.create': '공지 등록', 'notice.delete': '공지 삭제', 'settings.update': '설정 변경',
     'recording.start': '녹화 시작', 'recording.finish': '녹화 종료', 'recording.delete': '녹화 삭제', 'recording.expire': '녹화 자동 삭제'
@@ -3410,6 +3664,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       ${P.kpis([
         { label: '재원 학생', value: k.students, unit: '명', href: '/students' },
         { label: '컨설턴트', value: k.consultants, unit: '명', href: '/consultants' },
+        { label: '미매칭 학생', value: k.unmatched, unit: '명', href: '/matching', warn: k.unmatched > 0 },
         { label: '진행 과정', value: k.courses, unit: '개', href: '/courses' },
         { label: '이번 달 수업', value: k.month_sessions, unit: '회', sub: fmt.mins(k.month_minutes), href: '/reports' },
         { label: '이번 달 출석률', value: k.attendance_rate == null ? '-' : k.attendance_rate, unit: k.attendance_rate == null ? '' : '%' },
@@ -3824,6 +4079,9 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   on('note.reply', async (f) => { await API.post('/notes/' + f.id + '/reply', { reply: f.reply }); toast(f.reply ? '답글을 저장했습니다.' : '답글을 지웠습니다.'); App.refresh(); });
 
   // ---------------------------------------------------------------- 자료실
+  // 자료실은 두 갈래다: 과정에 딸린 수업 자료, 그리고 학생마다 하나씩 있는 학생별 자료실(학생에게는 "내 자료실").
+  const matTabs = (cur) => html`<div class="tools"><div class="seg">${[['/materials', '수업 자료'], isStaff() ? ['/rooms', '학생별 자료실'] : ['/rooms/me', '내 자료실']].map((t) => html`<button type="button" class="${cur === t[0] ? 'is-on' : ''}" data-act="mat.tab" data-to="${t[0]}">${t[1]}</button>`)}</div></div>`;
+  on('mat.tab', (d) => App.go(d.to));
   App.route('/materials', async (ctx) => {
     const st = ui.mat;
     const qs = [];
@@ -3834,6 +4092,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     if (!ctx.alive()) return;
     App.header({ title: '자료실', actions: isStaff() ? html`<button class="btn btn-primary" type="button" data-act="mat.form">${icon('upload', 16)}자료 올리기</button>` : '' });
     setHTML(ctx.el, html`<div class="view-in">
+      ${matTabs('/materials')}
       <form class="tools" data-form="mat.search" role="search">
         <label class="search">${icon('search', 16)}<input id="mat-q" name="q" type="search" value="${st.q}" placeholder="자료 이름으로 찾기" aria-label="자료 검색"></label>
         <select id="mat-course" class="sel" name="course" aria-label="과정" data-change="mat.filter">${opt('', '전체 과정', st.course)}${opt('common', '공용 자료', st.course)}${cs.courses.map((c) => opt(c.id, c.title, st.course))}</select>
@@ -3847,24 +4106,26 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 
   on('mat.form', async (d) => {
     const m = d.id ? (await API.get('/materials/' + d.id)).material : null;
-    const courses = (await API.get('/courses')).courses.filter((c) => c.can_manage);
+    // room: 학생별 자료실에 올리는 자료. 과정·회차를 고르지 않는다.
+    const room = m ? m.student : d.student ? { id: d.student, name: d.name || '' } : null, staff = isStaff();
+    const courses = room ? [] : (await API.get('/courses')).courses.filter((c) => c.can_manage);
     const cid = m ? (m.course_id || '') : (d.course || '');
     const sessions = cid ? (await API.get('/courses/' + cid)).sessions : [];
     const sid = m ? (m.session_id || '') : (d.session || '');
     modal({
-      title: m ? '자료 수정' : '자료 올리기',
+      title: m ? '자료 수정' : room ? (staff ? room.name + ' 자료실에 올리기' : '내 자료실에 올리기') : '자료 올리기',
       body: html`<form class="form" id="mat-form" data-form="mat.save" novalidate>
-        <input type="hidden" name="id" value="${m ? m.id : ''}">
+        <input type="hidden" name="id" value="${m ? m.id : ''}"><input type="hidden" name="student_id" value="${room ? room.id : ''}">
         ${m ? '' : html`<div class="seg seg-full" role="group" aria-label="자료 종류"><button type="button" class="is-on" data-act="mat.mode" data-mode="file">파일</button><button type="button" data-act="mat.mode" data-mode="link">링크</button></div><input type="hidden" name="mode" value="file">
           <div id="mf-file"><label class="drop" for="mf-input">${icon('upload', 22)}<b id="mf-name">파일 선택</b><span>PDF, 문서, 이미지, 영상 · ${App.state.config.file_max_mb}MB 이하</span><input id="mf-input" name="file" type="file" data-change="mat.picked"></label></div>`}
         <div id="mf-link"${m && m.kind === 'link' ? '' : raw(' hidden')}>${field('링크 주소', html`<input id="mf-url" name="url" type="url" value="${m ? m.url : ''}" placeholder="https://">`, 'YouTube, Vimeo, Google Drive 주소는 화면 안에서 바로 재생됩니다.')}</div>
         ${field('자료 이름', html`<input id="mf-title" name="title" value="${m ? m.title : ''}" maxlength="120" placeholder="${m ? '' : '비워 두면 파일 이름을 씁니다'}">`)}
         ${field('설명', html`<textarea id="mf-desc" name="description" rows="2" maxlength="1000">${m ? m.description : ''}</textarea>`)}
-        <div class="grid2">
+        ${room ? '' : html`<div class="grid2">
           ${field('과정', html`<select id="mf-course" name="course_id" data-change="mat.course">${opt('', '공용 자료 (과정 없음)', cid)}${courses.map((c) => opt(c.id, c.title, cid))}</select>`)}
           ${field('회차', html`<select id="mf-session" name="session_id">${opt('', '연결 안 함', sid)}${sessions.map((s) => opt(s.id, fmt.rel(s.starts_at) + ' · ' + s.title, sid))}</select>`)}
-        </div>
-        ${field('공개 범위', html`<select id="mf-aud" name="audience">${opt('all', '수강생에게 공개', m ? m.audience : 'all')}${opt('staff', '컨설턴트·관리자만', m && m.audience)}</select>`)}
+        </div>`}
+        ${staff ? field('공개 범위', html`<select id="mf-aud" name="audience">${opt('all', room ? '학생과 함께 보기' : '수강생에게 공개', m ? m.audience : 'all')}${opt('staff', '컨설턴트·관리자만', m && m.audience)}</select>`) : ''}
         <div class="progress" id="mf-prog" hidden><i></i><span>올리는 중</span></div>
       </form>`,
       foot: html`<button class="btn" type="button" data-act="layer.close">취소</button><button class="btn btn-primary" type="submit" form="mat-form">${m ? '저장' : '올리기'}</button>`
@@ -3884,10 +4145,12 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     setHTML(sel, html`${opt('', '연결 안 함', '')}${sessions.map((s) => opt(s.id, fmt.rel(s.starts_at) + ' · ' + s.title, ''))}`);
   });
   on('mat.save', async (f, form) => {
-    const fields = { title: f.title, description: f.description, course_id: f.course_id, session_id: f.session_id, audience: f.audience };
+    const fields = { title: f.title, description: f.description };
+    if (f.audience) fields.audience = f.audience;
+    if (f.student_id) fields.student_id = f.student_id; else Object.assign(fields, { course_id: f.course_id, session_id: f.session_id });
     if (f.id) {
       if (f.url) fields.url = f.url;
-      await API.patch('/materials/' + f.id, Object.assign(fields, { course_id: f.course_id || null, session_id: f.session_id || null }));
+      await API.patch('/materials/' + f.id, f.student_id ? fields : Object.assign(fields, { course_id: f.course_id || null, session_id: f.session_id || null }));
     } else if (f.mode === 'link') {
       await API.post('/materials', Object.assign(fields, { url: f.url }));
     } else {
@@ -3903,7 +4166,45 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   on('mat.delete', async (d) => {
     if (!(await ask({ title: '자료 삭제', message: '"' + d.title + '" 자료를 삭제할까요?', detail: '파일이 서버에서 지워집니다. 학생들이 남긴 메모는 각자의 메모함에 남습니다.', yes: '삭제', danger: true }))) return;
     await API.del('/materials/' + d.id);
-    toast('자료를 삭제했습니다.'); App.go('/materials', true);
+    toast('자료를 삭제했습니다.'); App.go(d.room ? '/rooms/' + (isStaff() ? d.room : 'me') : '/materials', true);
+  });
+
+  // ---------------------------------------------------------------- 학생별 자료실
+  // 학생마다 자료실이 하나 있다. 그 학생, 지금 담당하는 강사, 관리자만 본다. 강사가 바뀌면 새 강사가 이어서 본다.
+  App.route('/rooms', async (ctx) => {
+    const q = ui.roomQ || '';
+    const r = await API.get('/rooms' + (q ? '?q=' + encodeURIComponent(q) : ''));
+    if (!ctx.alive()) return;
+    const admin = isAdmin();
+    App.header({ title: '자료실' });
+    setHTML(ctx.el, html`<div class="view-in">
+      ${matTabs('/rooms')}
+      <form class="tools" data-form="room.search" role="search"><label class="search">${icon('search', 16)}<input id="room-q" name="q" type="search" value="${q}" placeholder="학생 이름, 학교" aria-label="학생 검색"></label><span class="meta">${r.rooms.length}명</span></form>
+      ${r.rooms.length ? html`<div class="tbl-wrap"><table class="tbl tbl-link"><thead><tr><th>학생</th><th class="hide-sm">학교 · 학년</th><th class="num">자료</th><th class="num hide-sm">학생이 올림</th><th>최근 등록</th></tr></thead><tbody>
+        ${r.rooms.map((s) => html`<tr><td><a href="#/rooms/${s.id}">${s.name}</a></td><td class="hide-sm">${[s.school, s.grade].filter(Boolean).join(' · ') || '-'}</td><td class="num">${s.count}</td><td class="num hide-sm">${s.from_student}</td>
+          <td>${s.last_at ? html`${fmt.ago(s.last_at)}${s.last_by_student ? html`<small class="mt-warn">학생이 올림</small>` : ''}` : html`<span class="meta">없음</span>`}</td></tr>`)}
+      </tbody></table></div>
+      <p class="hint">학생마다 자료실이 하나씩 있습니다. 그 학생과 지금 담당하는 강사, 관리자만 봅니다. 강사가 바뀌면 자료실은 그대로 새 강사에게 이어집니다.</p>`
+        : empty('folder', q ? '찾는 학생이 없습니다' : admin ? '학생이 없습니다' : '담당 학생이 없습니다', admin ? '학생 계정을 만들면 그 학생의 자료실이 생깁니다.' : '학생이 매칭되면 그 학생의 자료실이 여기에 나옵니다.')}
+    </div>`);
+  }, { roles: ['admin', 'consultant'] });
+  on('room.search', (f) => { ui.roomQ = (f.q || '').trim(); App.refresh(); });
+  App.route('/rooms/:id', async (ctx) => {
+    const r = await API.get('/rooms/' + ctx.params.id);
+    if (!ctx.alive()) return;
+    const st = r.student, staff = isStaff();
+    const who = r.consultants.map((t) => t.name).join(', ');
+    const up = r.can_upload ? html`<button class="btn btn-primary" type="button" data-act="mat.form" data-student="${st.id}" data-name="${st.name}">${icon('upload', 16)}자료 올리기</button>` : '';
+    App.header(staff
+      ? { title: st.name + ' 자료실', back: '/rooms', sub: [[st.school, st.grade].filter(Boolean).join(' · '), who ? '담당 ' + who : '담당 강사 없음'].filter(Boolean).join(' · '), actions: html`<a class="btn" href="#/users/${st.id}">학생 카드</a>${up}` }
+      : { title: '자료실', actions: up });
+    setHTML(ctx.el, html`<div class="view-in">
+      ${staff ? '' : matTabs('/rooms/me')}
+      ${staff ? '' : html`<p class="lead">나와 담당 강사${who ? '(' + who + ')' : ''}, 관리자만 보는 자료실입니다.${r.can_upload ? ' 과제나 서류를 올리면 담당 강사가 바로 볼 수 있습니다.' : ''}</p>`}
+      ${r.materials.length ? html`<ul class="rows">${r.materials.map((m) => P.matRow(m, { room: true }))}</ul>`
+        : empty('folder', '아직 자료가 없습니다', staff ? '이 학생에게만 주는 자료를 올리거나, 학생이 올린 과제·서류를 여기서 받습니다.' : r.can_upload ? '담당 강사가 주는 자료와 내가 올린 자료가 여기에 모입니다.' : '담당 강사가 주는 자료가 여기에 모입니다.')}
+      ${staff ? html`<p class="hint">이 학생과 지금 담당하는 강사, 관리자만 봅니다. 공개 범위를 "컨설턴트·관리자만"으로 올린 자료는 학생에게 보이지 않습니다.</p>` : ''}
+    </div>`);
   });
 
   // ---------------------------------------------------------------- 자료 보기 + 메모
@@ -3998,10 +4299,10 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     if (!ctx.alive()) return;
     const m = r.material, staff = isStaff();
     App.header({
-      title: m.title, back: m.session ? '/sessions/' + m.session.id : m.course ? '/courses/' + m.course.id : '/materials',
-      sub: (m.course ? m.course.title : '공용 자료') + (m.session ? ' · ' + m.session.title : ''),
+      title: m.title, back: m.student ? '/rooms/' + (staff ? m.student.id : 'me') : m.session ? '/sessions/' + m.session.id : m.course ? '/courses/' + m.course.id : '/materials',
+      sub: m.student ? (staff ? m.student.name + ' 자료실' : '내 자료실') + (m.uploader ? ' · ' + m.uploader.name + (m.by_student && staff ? ' (학생)' : '') + ' 올림' : '') : (m.course ? m.course.title : '공용 자료') + (m.session ? ' · ' + m.session.title : ''),
       actions: html`${m.kind === 'file' ? html`<button class="btn" type="button" data-act="viewer.download" data-id="${m.id}">${icon('download', 16)}<span class="hide-sm">내려받기</span></button>` : html`<a class="btn" href="${m.url}" target="_blank" rel="noopener">${icon('ext', 16)}<span class="hide-sm">새 탭에서 열기</span></a>`}
-        ${m.can_edit ? html`<button class="btn" type="button" data-act="mat.form" data-id="${m.id}" >수정</button><button class="btn" type="button" data-act="mat.delete" data-id="${m.id}" data-title="${m.title}" >삭제</button>` : ''}`
+        ${m.can_edit ? html`<button class="btn" type="button" data-act="mat.form" data-id="${m.id}" >수정</button><button class="btn" type="button" data-act="mat.delete" data-id="${m.id}" data-title="${m.title}" data-room="${m.student ? m.student.id : ''}">삭제</button>` : ''}`
     });
     const tab = staff ? (ui.viewerTab || 'mine') : 'mine';
     const refable = m.viewer === 'pdf' || m.viewer === 'video' || m.viewer === 'audio';
@@ -4144,8 +4445,9 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
           ${d.anyrole && !u ? field('역할', html`<select id="uf-role" name="role" data-change="user.role">${['student', 'consultant', 'admin'].map((k) => opt(k, LABEL.role[k], role))}</select>`) : html`<input type="hidden" name="role" value="${role}">`}
           ${field('이메일 (로그인 아이디)', html`<input id="uf-email" name="email" type="email" value="${u ? u.email : ''}" required>`)}
           ${field('연락처', html`<input id="uf-phone" name="phone" value="${u ? u.phone : ''}" maxlength="30">`)}
-          ${field('사용 언어', html`<select id="uf-lang" name="lang">${LG.LANGS.map((l) => opt(l.code, l.name === l.ko ? l.name : l.name + ' · ' + l.ko, p.lang || 'ko'))}</select>`)}
+          ${field('주 언어', html`<select id="uf-lang" name="lang">${LG.LANGS.map((l) => opt(l.code, l.name === l.ko ? l.name : l.name + ' · ' + l.ko, p.lang || 'ko'))}</select>`, '강의실에서 말하는 언어와 자막 언어의 기본값')}
         </div>
+        ${langChecks(u ? u.langs : [])}
         <div id="uf-student"${role === 'student' ? '' : raw(' hidden')} class="grid2">
           ${field('학교', html`<input id="uf-school" name="school" value="${p.school || ''}" maxlength="80">`)}
           ${field('학년', html`<input id="uf-grade" name="grade" value="${p.grade || ''}" maxlength="80">`)}
@@ -4160,6 +4462,12 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       foot: html`<button class="btn" type="button" data-act="layer.close">취소</button><button class="btn btn-primary" type="submit" form="user-form">${u ? '저장' : '등록'}</button>`
     });
   });
+  // 주 언어 말고도 할 수 있는 언어를 여러 개 고른다 (여러 언어로 수업하는 강사, 외국인 학생)
+  function langChecks(cur) {
+    return html`<div class="field"><span class="field-l">할 수 있는 언어 <small>여러 개 고를 수 있습니다. 주 언어는 저장할 때 함께 들어갑니다.</small></span>
+      <ul class="checks checks-langs">${LG.LANGS.map((l) => html`<li><label class="check"><input type="checkbox" name="langs[]" value="${l.code}"${(cur || []).indexOf(l.code) >= 0 ? raw(' checked') : ''}><span>${l.ko}${l.name === l.ko ? '' : html`<small>${l.name}</small>`}</span></label></li>`)}</ul></div>`;
+  }
+  const pickedLangs = (f) => [f.lang].concat(f.langs || []).filter((c, i, a) => c && a.indexOf(c) === i);
   on('user.role', (d, el) => { $('#uf-student').hidden = el.value !== 'student'; $('#uf-consultant').hidden = el.value !== 'consultant'; });
   function showTempPw(name, email, pw) {
     modal({
@@ -4177,7 +4485,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   });
   on('user.save', async (f) => {
     const profile = f.role === 'student' ? { school: f.school, grade: f.grade, goal: f.goal } : f.role === 'consultant' ? { specialty: f.specialty, bio: f.bio } : {};
-    profile.lang = f.lang;
+    profile.lang = f.lang; profile.langs = pickedLangs(f);
     const body = { name: f.name, email: f.email, phone: f.phone, profile };
     if (f.id) { await API.patch('/users/' + f.id, body); App.closeLayers(); toast('계정 정보를 저장했습니다.'); App.refresh(); return; }
     const r = await API.post('/users', Object.assign(body, { role: f.role }));
@@ -4203,15 +4511,16 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     if (!ctx.alive()) return;
     const t = r.user, me = App.state.user, admin = isAdmin(), staff = isStaff();
     const tab = ui.userTab[t.id] || 'courses';
+    const teachers = t.role === 'student' ? r.courses.filter((c) => c.status === 'open' && c.consultant).map((c) => c.consultant.name).filter((n, i, a) => a.indexOf(n) === i) : [];
     App.header({
       title: t.name, back: t.role === 'consultant' ? '/consultants' : staff ? '/students' : '/', sub: LABEL.role[t.role] + (t.status !== 'active' ? ' · 사용 중지' : ''),
-      actions: admin ? html`<button class="btn" type="button" data-act="user.form" data-id="${t.id}">${icon('edit', 16)}<span class="hide-sm">정보 수정</span></button><button class="btn" type="button" data-act="user.resetpw" data-id="${t.id}" data-name="${t.name}" data-email="${t.email}">${icon('key', 16)}<span class="hide-sm">비밀번호 초기화</span></button>${t.id !== me.id ? html`<button class="btn" type="button" data-act="user.status" data-id="${t.id}" data-name="${t.name}" data-to="${t.status === 'active' ? 'inactive' : 'active'}">${t.status === 'active' ? '사용 중지' : '다시 사용'}</button>` : ''}` : ''
+      actions: admin ? html`${t.status === 'active' && t.role === 'student' ? html`<button class="btn btn-primary" type="button" data-act="match.form" data-student="${t.id}">강사 매칭</button>` : ''}${t.status === 'active' && t.role === 'consultant' ? html`<button class="btn btn-primary" type="button" data-act="match.form" data-consultant="${t.id}">학생 매칭</button>` : ''}<button class="btn" type="button" data-act="user.form" data-id="${t.id}">${icon('edit', 16)}<span class="hide-sm">정보 수정</span></button><button class="btn" type="button" data-act="user.resetpw" data-id="${t.id}" data-name="${t.name}" data-email="${t.email}">${icon('key', 16)}<span class="hide-sm">비밀번호 초기화</span></button>${t.id !== me.id ? html`<button class="btn" type="button" data-act="user.status" data-id="${t.id}" data-name="${t.name}" data-to="${t.status === 'active' ? 'inactive' : 'active'}">${t.status === 'active' ? '사용 중지' : '다시 사용'}</button>` : ''}` : ''
     });
     const info = html`<dl class="facts">
       <div><dt>이메일</dt><dd>${t.email}</dd></div><div><dt>연락처</dt><dd>${t.phone || '-'}</dd></div>
-      ${t.role === 'student' ? html`<div><dt>학교</dt><dd>${[t.profile.school, t.profile.grade].filter(Boolean).join(' · ') || '-'}</dd></div><div><dt>목표</dt><dd>${t.profile.goal || '-'}</dd></div>` : ''}
+      ${t.role === 'student' ? html`<div><dt>학교</dt><dd>${[t.profile.school, t.profile.grade].filter(Boolean).join(' · ') || '-'}</dd></div><div><dt>목표</dt><dd>${t.profile.goal || '-'}</dd></div>${staff ? html`<div><dt>담당 강사</dt><dd>${teachers.length ? teachers.join(', ') : html`<span class="mt-none">미매칭</span>`}</dd></div><div><dt>자료실</dt><dd><a class="more" href="#/rooms/${t.id}">자료 ${r.room_count}개</a></dd></div>` : ''}` : ''}
       ${t.role === 'consultant' ? html`<div><dt>전문 분야</dt><dd>${t.profile.specialty || '-'}</dd></div><div><dt>소개</dt><dd>${t.profile.bio || '-'}</dd></div>` : ''}
-      <div><dt>사용 언어</dt><dd>${(LG.byCode[t.profile.lang || 'ko'] || {}).name || '한국어'}</dd></div>
+      <div><dt>언어</dt><dd>${P.langs(t.langs)}</dd></div>
       <div><dt>최근 접속</dt><dd>${fmt.ago(t.last_login_at)}</dd></div><div><dt>등록일</dt><dd>${fmt.ymd(t.created_at)}</dd></div>
     </dl>`;
     let body = '';
@@ -4263,8 +4572,8 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     App.header({ title: '강사', sub: '컨설턴트별 담당 현황과 월간 수업 실적', actions: html`${monthNav('cons', month)}<button class="btn btn-primary" type="button" data-act="user.form" data-role="consultant">${icon('plus', 16)}강사 등록</button>` });
     const sum = r.consultants.reduce((a, c) => ({ s: a.s + c.month_sessions, m: a.m + c.month_minutes }), { s: 0, m: 0 });
     setHTML(ctx.el, html`<div class="view-in">
-      ${r.consultants.length ? html`<div class="tbl-wrap"><table class="tbl tbl-link"><thead><tr><th>이름</th><th class="hide-sm">전문 분야</th><th class="num">과정</th><th class="num">학생</th><th class="num">수업</th><th class="num">수업 시간</th><th class="num hide-sm">남은 일정</th><th class="hide-sm">출석률</th><th class="num">기록 미작성</th></tr></thead><tbody>
-        ${r.consultants.map((c) => html`<tr${c.status !== 'active' ? raw(' class="is-off"') : ''}><td><a href="#/users/${c.id}">${avatar(c.name, 'av-sm')}${c.name}</a></td><td class="hide-sm clip">${c.profile.specialty || '-'}</td><td class="num">${c.courses}</td><td class="num">${c.students}</td><td class="num">${c.month_sessions}회</td><td class="num">${fmt.mins(c.month_minutes)}</td><td class="num hide-sm">${c.scheduled}</td><td class="rate hide-sm">${bar(c.attendance_rate || 0, 'bar-ok')}<span>${fmt.pct(c.attendance_rate)}</span></td><td class="num">${c.pending_records ? chip(c.pending_records + '건', 'warn') : '0'}</td></tr>`)}
+      ${r.consultants.length ? html`<div class="tbl-wrap"><table class="tbl tbl-link"><thead><tr><th>이름</th><th class="hide-sm">전문 분야 · 언어</th><th class="num">과정</th><th class="num">학생</th><th class="num">수업</th><th class="num">수업 시간</th><th class="num hide-sm">남은 일정</th><th class="hide-sm">출석률</th><th class="num">기록 미작성</th></tr></thead><tbody>
+        ${r.consultants.map((c) => html`<tr${c.status !== 'active' ? raw(' class="is-off"') : ''}><td><a href="#/users/${c.id}">${avatar(c.name, 'av-sm')}${c.name}</a></td><td class="hide-sm clip">${c.profile.specialty || '-'}<small class="mt-sub">${P.langs(c.langs)}</small></td><td class="num">${c.courses}</td><td class="num">${c.students}</td><td class="num">${c.month_sessions}회</td><td class="num">${fmt.mins(c.month_minutes)}</td><td class="num hide-sm">${c.scheduled}</td><td class="rate hide-sm">${bar(c.attendance_rate || 0, 'bar-ok')}<span>${fmt.pct(c.attendance_rate)}</span></td><td class="num">${c.pending_records ? chip(c.pending_records + '건', 'warn') : '0'}</td></tr>`)}
       </tbody><tfoot><tr><td>합계</td><td class="hide-sm"></td><td></td><td></td><td class="num">${sum.s}회</td><td class="num">${fmt.mins(sum.m)}</td><td class="hide-sm"></td><td class="hide-sm"></td><td></td></tr></tfoot></table></div>
       <p class="hint">수업 시간은 종료된 수업의 실제 진행 시간(시작~종료)입니다. 과정별 내역은 <a href="#/reports">수업 시간</a>에서 봅니다.</p>` : empty('board', '등록된 컨설턴트가 없습니다', '', html`<button class="btn btn-primary" type="button" data-act="user.form" data-role="consultant">강사 등록</button>`)}
     </div>`);
@@ -4393,9 +4702,10 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
             ${field('입장 가능 시각', html`<select id="st-early" name="early_join_minutes">${[0, 5, 10, 15, 30, 60].map((m) => opt(m, m ? '시작 ' + m + '분 전부터' : '시작 시각부터', s.early_join_minutes))}</select>`, '학생에게만 적용됩니다.')}
             ${field('지각 기준', html`<select id="st-late" name="late_minutes">${[0, 5, 10, 15, 20, 30].map((m) => opt(m, m ? '시작 ' + m + '분 뒤 입장부터' : '시작 시각 이후 입장부터', s.late_minutes))}</select>`)}
           </div></fieldset>
-          <fieldset><legend>컨설턴트 권한</legend>
+          <fieldset><legend>권한</legend>
             <label class="check"><input id="st-cc" type="checkbox" name="consultant_can_create_course"${s.consultant_can_create_course ? raw(' checked') : ''}><span>컨설턴트가 직접 과정을 만들 수 있음</span></label>
             <label class="check"><input id="st-ce" type="checkbox" name="consultant_can_enroll"${s.consultant_can_enroll ? raw(' checked') : ''}><span>컨설턴트가 수강생을 직접 배정할 수 있음 <small>(전체 학생 이름·학교가 컨설턴트에게 보입니다)</small></span></label>
+            <label class="check"><input id="st-su" type="checkbox" name="student_can_upload"${s.student_can_upload ? raw(' checked') : ''}><span>학생이 자기 자료실에 자료를 올릴 수 있음 <small>(과제·서류 제출용. 끄면 강사와 관리자만 올립니다)</small></span></label>
           </fieldset>
           <fieldset><legend>번역 자막</legend>
             <label class="check"><input id="st-tr" type="checkbox" name="translate_enabled"${s.translate_enabled ? raw(' checked') : ''}><span>수업에서 번역 자막 사용 <small>(내장 화상 수업. 말한 내용이 듣는 사람이 고른 언어로 번역됩니다)</small></span></label>
@@ -4458,7 +4768,8 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
       <form class="form" data-form="me.save" novalidate>
         <div class="grid2">${field('이름', html`<input id="me-name" name="name" value="${u.name}" maxlength="40" required>`)}${field('연락처', html`<input id="me-phone" name="phone" value="${u.phone}" maxlength="30">`)}</div>
         ${field('이메일', html`<input id="me-email" value="${u.email}" disabled>`, '로그인 아이디입니다. 바꾸려면 관리자에게 요청해 주세요.')}
-        ${field('사용 언어', html`<select id="me-lang" name="lang">${LG.LANGS.map((l) => opt(l.code, l.name === l.ko ? l.name : l.name + ' · ' + l.ko, p.lang || 'ko'))}</select>`, '강의실에서 말하는 언어와 자막 언어의 기본값입니다. 수업 중에 바꿀 수 있습니다.')}
+        ${field('주 언어', html`<select id="me-lang" name="lang">${LG.LANGS.map((l) => opt(l.code, l.name === l.ko ? l.name : l.name + ' · ' + l.ko, p.lang || 'ko'))}</select>`, '강의실에서 말하는 언어와 자막 언어의 기본값입니다. 수업 중에 바꿀 수 있습니다.')}
+        ${langChecks(u.langs)}
         ${u.role === 'student' ? html`<div class="grid2">${field('학교', html`<input id="me-school" name="school" value="${p.school || ''}" maxlength="80">`)}${field('학년', html`<input id="me-grade" name="grade" value="${p.grade || ''}" maxlength="80">`)}</div>${field('목표', html`<input id="me-goal" name="goal" value="${p.goal || ''}" maxlength="200">`)}` : ''}
         ${u.role === 'consultant' ? html`${field('전문 분야', html`<input id="me-spec" name="specialty" value="${p.specialty || ''}" maxlength="80">`)}${field('소개', html`<textarea id="me-bio" name="bio" rows="3" maxlength="500">${p.bio || ''}</textarea>`)}` : ''}
         <div class="form-end"><button class="btn btn-primary" type="submit">저장</button></div>
@@ -4474,7 +4785,7 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
   on('me.save', async (f) => {
     const u = App.state.user;
     const profile = u.role === 'student' ? { school: f.school, grade: f.grade, goal: f.goal } : u.role === 'consultant' ? { specialty: f.specialty, bio: f.bio } : {};
-    profile.lang = f.lang;
+    profile.lang = f.lang; profile.langs = pickedLangs(f);
     App.state.user = (await API.patch('/auth/profile', { name: f.name, phone: f.phone, profile })).user;
     App.resetShell(); toast('내 정보를 저장했습니다.'); App.refresh();
   });
@@ -4485,6 +4796,207 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
     form.reset(); toast('비밀번호를 바꿨습니다. 다른 기기에서는 다시 로그인해야 합니다.');
   });
   on('me.theme', (d, el) => App.theme.set(el.value));
+})(window.App);
+
+;
+/* public/js/views-match.js */
+/*
+ * 화면 3: 매칭 (강사 ↔ 학생). 관리자만 쓴다.
+ * 매칭을 따로 적는 표는 없다. "진행 중인 과정에 배정된 학생"이 곧 매칭이고, 1:1 매칭을 만들면 1:1 과정이 하나 생긴다.
+ * 그래서 이 화면은 과정·수강 배정을 강사와 학생 기준으로 다시 묶어 보여 주는 대장이다.
+ */
+(function (App) {
+  'use strict';
+  const { html, raw, $, setHTML, fmt, API, on, toast, modal, ask, empty, field, opt } = App;
+  const ui = App.ui, P = App.parts;
+  const LG = window.LMS.langs;
+  ui.match = { view: 'students', q: '', lang: '' };
+
+  const shares = (a, b) => (a || []).some((c) => (b || []).indexOf(c) >= 0);
+  const has = (text, q) => !q || String(text || '').toLowerCase().indexOf(q.toLowerCase()) >= 0;
+  const load = async () => (ui.matchData = await API.get('/matches'));
+  const byId = (list, id) => list.filter((r) => String(r.id) === String(id))[0] || null;
+  const consLabel = (t) => [t.name, t.specialty, P.langs(t.langs), '1:1 ' + t.one_count + '명'].filter(Boolean).join(' · ');
+  // 학생과 말이 잘 통하는 순서: 학생의 주 언어를 하는 강사가 먼저, 그다음은 겹치는 언어가 많은 순.
+  const fit = (t, s) => (t.langs.indexOf(s.langs[0]) >= 0 ? 100 : 0) + t.langs.filter((c) => s.langs.indexOf(c) >= 0).length;
+  const noCommon = (a, b) => (shares(a, b) ? '' : html`<small class="mt-warn">공통 언어 없음</small>`);
+
+  // ---------------------------------------------------------------- 대장
+  // 학생 한 명이 여러 강사와 이어질 수 있어, 학생 칸은 세로로 합치고 매칭마다 한 줄씩 적는다.
+  function studentRows(s) {
+    const n = Math.max(1, s.matches.length), span = n > 1 ? raw(' rowspan="' + n + '"') : '';
+    const head = html`<td class="vt"${span}><a href="#/users/${s.id}">${s.name}</a></td>
+      <td class="vt hide-sm"${span}>${[s.school, s.grade].filter(Boolean).join(' · ') || '-'}</td>
+      <td class="vt hide-sm"${span}>${P.langs(s.langs)}</td>`;
+    if (!s.matches.length) {
+      return html`<tr>${head}<td><span class="mt-none">미매칭</span></td><td class="hide-sm"></td><td class="hide-sm"></td>
+        <td class="acts"><button class="btn btn-sm btn-primary" type="button" data-act="match.form" data-student="${s.id}">강사 매칭</button></td></tr>`;
+    }
+    return s.matches.map((m, i) => {
+      const t = m.consultant, live = m.next_session && m.next_session.status === 'live';
+      return html`<tr>${i ? '' : head}
+        <td>${t ? html`<a href="#/users/${t.id}">${t.name}</a>${t.active ? noCommon(s.langs, t.langs) : html`<small class="mt-warn">계정 중지</small>`}` : '담당자 없음'}<small class="mt-sm">${m.title}</small></td>
+        <td class="hide-sm"><a class="lite" href="#/courses/${m.course_id}">${m.title}</a><small class="mt-sub">${m.kind === 'one' ? '1:1' : '그룹 ' + m.student_count + '명'} · ${m.ended_count}/${m.session_count}회</small></td>
+        <td class="hide-sm">${m.next_session ? (live ? html`<span class="st st-live">진행 중</span>` : fmt.when(m.next_session.starts_at)) : html`<a class="more" href="#/courses/${m.course_id}">회차 추가</a>`}</td>
+        <td class="acts">${m.kind === 'one'
+          ? html`<button class="btn btn-sm" type="button" data-act="match.change" data-course="${m.course_id}" data-student="${s.id}">강사 변경</button><button class="btn btn-sm btn-danger-ghost" type="button" data-act="match.end" data-course="${m.course_id}" data-student="${s.id}">해제</button>`
+          : html`<button class="btn btn-sm btn-danger-ghost" type="button" data-act="match.end" data-course="${m.course_id}" data-student="${s.id}">수강 해제</button>`}</td>
+      </tr>`;
+    });
+  }
+  const studentTable = (list) => html`<div class="tbl-wrap"><table class="tbl mt-tbl">
+    <thead><tr><th>학생</th><th class="hide-sm">학교 · 학년</th><th class="hide-sm">언어</th><th>담당 강사</th><th class="hide-sm">과정</th><th class="hide-sm">다음 수업</th><th class="acts"></th></tr></thead>
+    <tbody>${list.map(studentRows)}</tbody></table></div>`;
+
+  const consSection = (t) => html`<section class="sec">
+    <header class="sec-h"><h2><a href="#/users/${t.id}">${t.name}</a><small>${[t.specialty, P.langs(t.langs)].filter(Boolean).join(' · ')}</small></h2>
+      <span class="mt-hr"><span class="meta">학생 ${t.students.length}명${t.students.length ? ' · 1:1 ' + t.one_count + '명' : ''}</span><button class="btn btn-sm" type="button" data-act="match.form" data-consultant="${t.id}">학생 매칭</button></span></header>
+    ${t.students.length ? html`<ul class="rows rows-tight">${t.students.map((s) => html`<li class="row">
+      <div class="row-main"><a class="row-t" href="#/users/${s.id}">${s.name}</a><span class="row-s">${P.langs(s.langs)}${shares(s.langs, t.langs) ? '' : html`<i class="sep"></i><b class="mt-warn">공통 언어 없음</b>`}</span></div>
+      <div class="row-end"><span class="st">${[s.one ? '1:1' : '', s.group ? '그룹 과정 ' + s.group + '개' : ''].filter(Boolean).join(' · ')}</span>
+        ${s.one ? html`<button class="btn btn-sm" type="button" data-act="match.change" data-course="${s.one}" data-student="${s.id}">강사 변경</button><button class="btn btn-sm btn-danger-ghost" type="button" data-act="match.end" data-course="${s.one}" data-student="${s.id}">해제</button>` : ''}</div>
+    </li>`)}</ul>` : html`<p class="none">담당 학생이 없습니다.</p>`}
+  </section>`;
+
+  // 미매칭 학생은 여러 명을 한 번에 한 강사에게 붙일 수 있게 고르는 칸을 둔다.
+  const waitingForm = (list, consultants) => html`<form class="mt-bulk" data-form="match.bulk" novalidate>
+    <div class="tbl-wrap"><table class="tbl mt-tbl">
+      <thead><tr><th class="ck"></th><th>학생</th><th class="hide-sm">학교 · 학년</th><th>언어</th><th class="hide-sm">목표</th><th class="hide-sm">등록일</th></tr></thead>
+      <tbody>${list.map((s) => html`<tr><td class="ck"><input type="checkbox" name="ids[]" value="${s.id}" aria-label="${s.name} 선택"></td>
+        <td><a href="#/users/${s.id}">${s.name}</a></td><td class="hide-sm">${[s.school, s.grade].filter(Boolean).join(' · ') || '-'}</td><td>${P.langs(s.langs)}</td>
+        <td class="hide-sm clip">${s.goal || '-'}</td><td class="hide-sm">${fmt.ymd(s.created_at)}</td></tr>`)}</tbody></table></div>
+    <div class="tools mt-bulk-f"><label class="mt-bulk-l" for="mb-cons">고른 학생을 맡을 강사</label>
+      <select id="mb-cons" class="sel" name="consultant_id">${consultants.map((t) => opt(t.id, consLabel(t), ''))}</select>
+      <button class="btn btn-primary" type="submit">매칭</button></div>
+  </form>`;
+
+  App.route('/matching', async (ctx) => {
+    const r = await load();
+    if (!ctx.alive()) return;
+    const st = ui.match, sum = r.summary;
+    const used = {};
+    r.students.concat(r.consultants).forEach((p) => p.langs.forEach((c) => { used[c] = 1; }));
+    const langOpts = LG.LANGS.filter((l) => used[l.code]);
+    if (st.lang && !used[st.lang]) st.lang = '';
+    const okLang = (p) => !st.lang || p.langs.indexOf(st.lang) >= 0;
+    const students = r.students.filter((s) => okLang(s) && (has(s.name, st.q) || s.matches.some((m) => m.consultant && has(m.consultant.name, st.q))));
+    const consultants = r.consultants.filter((t) => okLang(t) && (has(t.name, st.q) || t.students.some((s) => has(s.name, st.q))));
+    const waiting = r.students.filter((s) => !s.matches.length && okLang(s) && has(s.name, st.q));
+    App.header({
+      title: '매칭', sub: '학생 ' + sum.students + '명 가운데 ' + sum.matched + '명이 강사와 이어져 있습니다',
+      actions: r.students.length && r.consultants.length ? html`<button class="btn btn-primary" type="button" data-act="match.form">매칭하기</button>` : ''
+    });
+    const tabs = [['students', '학생별', sum.students], ['consultants', '강사별', sum.consultants], ['waiting', '미매칭', sum.unmatched]];
+    let body;
+    if (!r.consultants.length) body = empty('board', '강사가 없습니다', '강사 메뉴에서 강사 계정을 먼저 만들어 주세요.', html`<a class="btn" href="#/consultants">강사 메뉴로</a>`);
+    else if (!r.students.length) body = empty('users', '학생이 없습니다', '학생 메뉴에서 학생 계정을 먼저 만들어 주세요.', html`<a class="btn" href="#/students">학생 메뉴로</a>`);
+    else if (st.view === 'consultants') body = consultants.length ? consultants.map(consSection) : html`<p class="none">조건에 맞는 강사가 없습니다.</p>`;
+    else if (st.view === 'waiting') {
+      body = waiting.length ? waitingForm(waiting, r.consultants)
+        : html`<p class="none">${sum.unmatched ? '조건에 맞는 미매칭 학생이 없습니다.' : '모든 학생이 강사와 이어져 있습니다.'}</p>`;
+    } else body = students.length ? studentTable(students) : html`<p class="none">조건에 맞는 학생이 없습니다.</p>`;
+    setHTML(ctx.el, html`<div class="view-in">
+      <form class="tools" data-form="match.search" role="search">
+        <div class="seg">${tabs.map((t) => html`<button type="button" class="${st.view === t[0] ? 'is-on' : ''}${t[0] === 'waiting' && t[2] ? ' is-warn' : ''}" data-act="match.view" data-v="${t[0]}">${t[1]}<small>${t[2]}</small></button>`)}</div>
+        <span class="grow"></span>
+        <label class="search">${App.icon('search', 16)}<input id="mt-q" name="q" type="search" value="${st.q}" placeholder="학생·강사 이름" aria-label="이름으로 찾기"></label>
+        ${langOpts.length > 1 ? html`<select id="mt-lang" class="sel" name="lang" aria-label="언어" data-change="match.lang">${opt('', '전체 언어', st.lang)}${langOpts.map((l) => opt(l.code, l.ko, st.lang))}</select>` : ''}
+      </form>
+      ${body}
+      ${r.students.length && r.consultants.length ? html`<p class="hint">1:1로 매칭하면 두 사람의 1:1 과정이 만들어지고 강사와 학생 화면에 바로 나타납니다. 수업 일정은 그 과정에서 회차를 추가해 잡습니다.${sum.idle ? ' 담당 학생이 없는 강사가 ' + sum.idle + '명 있습니다.' : ''}</p>` : ''}
+    </div>`);
+  }, { roles: ['admin'] });
+  on('match.view', (d) => { ui.match.view = d.v; App.refresh(); });
+  on('match.search', (f) => { ui.match.q = (f.q || '').trim(); App.refresh(); });
+  on('match.lang', (d, el) => { ui.match.lang = el.value; ui.match.q = ($('#mt-q') || {}).value || ''; App.refresh(); });
+
+  // ---------------------------------------------------------------- 매칭하기
+  on('match.form', async (d) => {
+    const r = await load();
+    if (!r.consultants.length) { toast('먼저 강사 메뉴에서 강사 계정을 만들어 주세요.', 'info'); return; }
+    if (!r.students.length) { toast('먼저 학생 메뉴에서 학생 계정을 만들어 주세요.', 'info'); return; }
+    const s = d.student ? byId(r.students, d.student) : null;
+    if (d.student && !s) { toast('사용 중인 학생 계정만 매칭할 수 있습니다.', 'info'); return; }
+    let body;
+    if (s) {
+      // 학생 한 명: 말이 통하는 강사를 위에 놓고, 이미 1:1로 이어진 강사는 고를 수 없게 한다.
+      const paired = s.matches.filter((m) => m.kind === 'one' && m.consultant).map((m) => m.consultant.id);
+      const list = r.consultants.slice().sort((a, b) => fit(b, s) - fit(a, s));
+      const now = s.matches.filter((m) => m.consultant).map((m) => m.consultant.name).filter((n, i, a) => a.indexOf(n) === i);
+      body = html`<form class="form" id="match-form" data-form="match.save" novalidate>
+        <input type="hidden" name="student_id" value="${s.id}">
+        <dl class="facts mt-facts"><div><dt>학생</dt><dd>${s.name}</dd></div><div><dt>언어</dt><dd>${P.langs(s.langs)}</dd></div><div><dt>지금 담당 강사</dt><dd>${now.length ? now.join(', ') : '없음'}</dd></div></dl>
+        ${field('강사', html`<select id="mf-cons" name="consultant_id">${list.map((t) => html`<option value="${t.id}"${paired.indexOf(t.id) >= 0 ? raw(' disabled') : ''}>${consLabel(t)}${paired.indexOf(t.id) >= 0 ? ' (이미 1:1 매칭)' : shares(t.langs, s.langs) ? '' : ' (공통 언어 없음)'}</option>`)}</select>`, '학생의 언어로 수업할 수 있는 강사가 위에 나옵니다.')}
+        ${field('과정 이름', html`<input id="mf-title" name="title" maxlength="80" placeholder="비워 두면 “${s.name} · 강사 이름 1:1”">`)}
+      </form>`;
+    } else {
+      const order = r.students.slice().sort((a, b) => (a.matches.length ? 1 : 0) - (b.matches.length ? 1 : 0));
+      body = html`<form class="form" id="match-form" data-form="match.save" novalidate>
+        ${field('강사', html`<select id="mf-cons" name="consultant_id">${r.consultants.map((t) => opt(t.id, consLabel(t), d.consultant || ''))}</select>`)}
+        <div class="field"><span class="field-l">학생 (여러 명을 고르면 학생마다 1:1 과정이 만들어집니다)</span>
+          <ul class="checks">${order.map((x) => {
+            const names = x.matches.filter((m) => m.consultant).map((m) => m.consultant.name).filter((n, i, a) => a.indexOf(n) === i);
+            return html`<li><label class="check"><input type="checkbox" name="ids[]" value="${x.id}"><span>${x.name}<small>${names.length ? '담당 ' + names.join(', ') : '미매칭'} · ${P.langs(x.langs)}</small></span></label></li>`;
+          })}</ul></div>
+      </form>`;
+    }
+    modal({
+      title: s ? '강사 매칭' : '매칭하기', body,
+      foot: html`<button class="btn" type="button" data-act="layer.close">취소</button><button class="btn btn-primary" type="submit" form="match-form">매칭</button>`
+    });
+  });
+  async function saveMatch(consultantId, ids, title) {
+    if (!ids.length) { toast('학생을 선택해 주세요.', 'bad'); return false; }
+    const r = await API.post('/matches', { consultant_id: consultantId, student_ids: ids, title: title || '' });
+    App.closeLayers();
+    toast(r.consultant.name + ' 강사와 ' + (r.made.length === 1 ? r.made[0].student.name + ' 학생을' : r.made.length + '명을') + ' 매칭했습니다.' + (r.skipped.length ? ' 이미 매칭된 ' + r.skipped.length + '명은 그대로 두었습니다.' : ''));
+    App.refresh();
+    return true;
+  }
+  on('match.save', (f) => saveMatch(f.consultant_id, f.student_id ? [f.student_id] : (f.ids || []), f.title));
+  on('match.bulk', (f) => saveMatch(f.consultant_id, f.ids || [], ''));
+
+  // ---------------------------------------------------------------- 강사 변경 · 해제
+  const findLink = (r, d) => {
+    const s = byId(r.students, d.student);
+    const m = s ? s.matches.filter((x) => String(x.course_id) === String(d.course))[0] : null;
+    return s && m ? { s, m } : null;
+  };
+  on('match.change', async (d) => {
+    const r = await load(), l = findLink(r, d);
+    if (!l) { toast('이미 바뀐 매칭입니다. 화면을 다시 불러왔습니다.', 'info'); App.refresh(); return; }
+    const cur = l.m.consultant, others = r.consultants.filter((t) => !cur || t.id !== cur.id)
+      .sort((a, b) => fit(b, l.s) - fit(a, l.s));
+    if (!others.length) { toast('바꿀 수 있는 다른 강사가 없습니다. 강사 메뉴에서 먼저 등록해 주세요.', 'info'); return; }
+    modal({
+      title: '강사 변경',
+      body: html`<form class="form" id="change-form" data-form="match.change.save" novalidate>
+        <input type="hidden" name="course" value="${l.m.course_id}">
+        <dl class="facts mt-facts"><div><dt>학생</dt><dd>${l.s.name}</dd></div><div><dt>지금 강사</dt><dd>${cur ? cur.name : '없음'}</dd></div><div><dt>과정</dt><dd>${l.m.title}</dd></div></dl>
+        ${field('새 강사', html`<select id="cf-new" name="consultant_id">${others.map((t) => html`<option value="${t.id}">${consLabel(t)}${shares(t.langs, l.s.langs) ? '' : ' (공통 언어 없음)'}</option>`)}</select>`)}
+        <p class="hint">지금 과정은 종료로 바뀌고, 새 강사와의 1:1 과정이 새로 만들어집니다. 지난 수업·출석·녹화와 수업 시간 집계는 이전 강사 몫으로 그대로 남습니다.${l.m.upcoming ? ' 아직 시작하지 않은 예정 수업 ' + l.m.upcoming + '건은 취소되니, 새 과정에서 일정을 다시 잡아 주세요.' : ''}</p>
+      </form>`,
+      foot: html`<button class="btn" type="button" data-act="layer.close">취소</button><button class="btn btn-primary" type="submit" form="change-form">강사 변경</button>`
+    });
+  });
+  on('match.change.save', async (f) => {
+    const r = await API.post('/matches/' + f.course + '/change', { consultant_id: f.consultant_id });
+    App.closeLayers();
+    toast('담당 강사를 ' + r.consultant.name + ' 강사로 바꿨습니다.' + (r.canceled ? ' 예정 수업 ' + r.canceled + '건을 취소했습니다.' : ''));
+    App.refresh();
+  });
+  on('match.end', async (d) => {
+    const r = await load(), l = findLink(r, d);
+    if (!l) { toast('이미 해제된 매칭입니다. 화면을 다시 불러왔습니다.', 'info'); App.refresh(); return; }
+    const one = l.m.kind === 'one', who = l.m.consultant ? l.m.consultant.name + ' 강사' : '담당 강사';
+    const yes = await ask(one
+      ? { title: '매칭 해제', message: l.s.name + ' 학생과 ' + who + '의 매칭을 해제할까요?', detail: '1:1 과정 “' + l.m.title + '”이 종료됩니다. 지난 수업·출석·녹화 기록은 그대로 남습니다.' + (l.m.upcoming ? ' 아직 시작하지 않은 예정 수업 ' + l.m.upcoming + '건은 취소됩니다.' : ''), yes: '매칭 해제', danger: true }
+      : { title: '수강 해제', message: l.s.name + ' 학생을 “' + l.m.title + '” 과정에서 뺄까요?', detail: '이 학생의 수강만 해제합니다. 과정과 다른 수강생은 그대로이고, 지난 출석 기록도 남습니다.', yes: '수강 해제', danger: true });
+    if (!yes) return;
+    const out = await API.post('/matches/' + l.m.course_id + '/end', { student_id: l.s.id });
+    toast((one ? '매칭을 해제했습니다.' : '수강을 해제했습니다.') + (out.canceled ? ' 예정 수업 ' + out.canceled + '건을 취소했습니다.' : ''));
+    App.refresh();
+  });
 })(window.App);
 
 ;
@@ -5768,4 +6280,4 @@ a.row-t:hover { text-decoration: underline; text-underline-offset: 3px; }
 </script>
 </body>
 </html>
-<!-- build 6d6adc38068c -->
+<!-- build e46d1b108b2f -->
